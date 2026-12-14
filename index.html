@@ -394,7 +394,7 @@ function normalize(arr){
   return arr.slice(0, MAX_ROWS).map(function(r){
     r = r || {};
     return {
-      t: typeof r.t==="string" ? r.t : "",
+      t: typeof r.t==="string" ? formatTime(r.t) : "",
       s: typeof r.s==="string" ? r.s : "",
       bg: (r.bg && BG.indexOf(r.bg) >= 0) ? r.bg : null,
       fg: (r.fg && FG.indexOf(r.fg) >= 0) ? r.fg : "#111111",
@@ -507,6 +507,12 @@ function headOf(i){
   return i;
 }
 function renderTable(){
+  // 표를 다시 그리기 전에 지금 입력 중인 시간을 정리해 둔다 (포커스가 사라지면 blur 가 오지 않음)
+  var ae = document.activeElement;
+  if (ae && ae.classList && ae.classList.contains("t-ed")){
+    var ftd = ae.closest("td[data-i]");
+    if (ftd) commitTime(ftd, Number(ftd.dataset.i));
+  }
   var html = "";
   for (var i=0;i<rows.length;i++){
     var r = rows[i];
