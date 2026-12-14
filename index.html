@@ -126,6 +126,16 @@ td.c-time{
   border-right:1px solid var(--line-2);
   font-size:calc(var(--fs) * .94);
 }
+td.c-time:focus-within{box-shadow:inset 0 0 0 1px var(--ink)}
+td .t-ed{
+  position:absolute;left:0;top:0;width:100%;height:100%;
+  margin:0;border:0;border-radius:0;background:transparent;
+  font:inherit;color:inherit;
+  padding:0 9px;outline:none;
+  letter-spacing:inherit;font-variant-numeric:tabular-nums;
+  -webkit-appearance:none;appearance:none;
+  -webkit-user-select:text;user-select:text;
+}
 td .ed{
   position:absolute;left:0;top:0;right:0;bottom:0;
   display:flex;align-items:center;
@@ -177,6 +187,17 @@ td .ph{
 }
 .act.ghost{background:#fff;color:var(--ink-2);border-color:#D8D8D8}
 .act:disabled{opacity:.35;pointer-events:none}
+.minbar{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;overflow:hidden}
+.mn{
+  flex:0 0 auto;border:1px solid #E6E6E6;background:#fff;color:var(--ink-2);
+  font-size:10px;line-height:1;letter-spacing:0;padding:4px 5px;border-radius:4px;
+  cursor:pointer;font-variant-numeric:tabular-nums;
+}
+.mn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+@media (max-width:340px){
+  .mn{font-size:9.5px;padding:4px 4px}
+  .minbar{gap:3px}
+}
 .hint{
   position:fixed;left:50%;bottom:calc(44px + env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);
   z-index:5;
@@ -299,6 +320,64 @@ function localToday(){
 function timePh(i){
   var h = (9 + i) % 24;
   return PAD(h)+":00";
+}
+
+/* ---------- time text -> HH:MM ---------- */
+var MINS = [0,10,15,20,30,40,45,50];
+function mkTime(h, m){
+  if (!(h >= 0 && h <= 23) || !(m >= 0 && m <= 59)) return null;
+  return PAD(h)+":"+PAD(m);
+}
+function normPart(part){
+  var p = String(part == null ? "" : part).replace(/\u00a0/g," ").replace(/\s+/g," ").trim();
+  if (!p) return null;
+  var m = p.match(/^(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분?)?$/);
+  if (m) return mkTime(+m[1], m[2] === undefined ? 0 : +m[2]);
+  m = p.match(/^(\d{1,4})$/);
+  if (m){
+    var d = m[1];
+    if (d.length <= 2) return mkTime(+d, 0);
+    if (d.length === 3) return mkTime(+d.slice(0,1), +d.slice(1));
+    return mkTime(+d.slice(0,2), +d.slice(2));
+  }
+  m = p.match(/^(\d{1,2})\s*[:.,\-\/]\s*(\d{1,2})$/);
+  if (m) return mkTime(+m[1], +m[2]);
+  m = p.match(/^(\d{1,2})\s+(\d{1,2})$/);
+  if (m) return mkTime(+m[1], +m[2]);
+  return null;
+}
+/* 09:30~10:45 같은 범위는 두 토막을 따로 읽는다 (9-30 같은 분 구분과 헷갈리지 않게 양쪽이 다 읽혀야 범위) */
+function splitRange(s){
+  var m = s.match(/^(.+?)\s*[~〜～]\s*(.+)$/);
+  if (m && normPart(m[1]) && normPart(m[2])) return [m[1], m[2]];
+  m = s.match(/^(.+?)\s*[-–—]\s*(.+)$/);
+  if (m && normPart(m[1]) && normPart(m[2])) return [m[1], m[2]];
+  return null;
+}
+function formatTime(raw){
+  var s = String(raw == null ? "" : raw).replace(/\u00a0/g," ").replace(/\s+/g," ").trim();
+  if (!s) return "";
+  var parts = splitRange(s);
+  if (parts) return normPart(parts[0]) + "~" + normPart(parts[1]);
+  var one = normPart(s);
+  return one || s;   // 못 알아보는 글자는 적은 그대로 둔다
+}
+function firstClock(raw){
+  var s = String(raw == null ? "" : raw).replace(/\u00a0/g," ").trim();
+  var parts = splitRange(s);
+  return normPart(parts ? parts[0] : s);
+}
+function withMinutes(raw, mm, fallbackHour){
+  var s = String(raw == null ? "" : raw).replace(/\u00a0/g," ").trim();
+  var parts = splitRange(s);
+  var head = firstClock(parts ? parts[0] : s);
+  var h = head ? parseInt(head.slice(0,2), 10) : fallbackHour;
+  if (parts) return PAD(h)+":"+PAD(mm) + "~" + normPart(parts[1]);
+  return PAD(h)+":"+PAD(mm);
+}
+function minuteOfClock(raw){
+  var head = firstClock(raw);
+  return head ? parseInt(head.slice(3,5), 10) : null;
 }
 function newRow(){ return {t:"", s:"", bg:null, fg:"#111111", span:1, parts:null}; }
 function defaultRows(){
@@ -436,7 +515,7 @@ function renderTable(){
     var inMerge = (i !== head);
     html += "<tr>";
     html += '<td class="c-time" data-i="'+i+'" data-c="t">'
-          + '<div class="ed" contenteditable="plaintext-only" spellcheck="false" autocomplete="off"></div>'
+          + '<input class="t-ed" type="text" inputmode="text" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="시간">'
           + '<span class="ph"'+(r.t ? " hidden" : "")+'>'+esc(timePh(i))+"</span></td>";
     if (!inMerge){
       var bg = r.bg || "#FFFFFF";
@@ -453,10 +532,15 @@ function renderTable(){
   $("#tbody").innerHTML = html;
   // put the saved text in through text nodes; the cell's own textContent also holds the placeholder
   $$("td[data-i]").forEach(function(td){
-    var ed = td.querySelector(".ed");
-    if (!ed) return;
     var i = Number(td.dataset.i);
     var v = td.dataset.c === "t" ? (rows[i].t || "") : (rows[i].s || "");
+    if (td.dataset.c === "t"){
+      var inp = td.querySelector(".t-ed");
+      if (inp) inp.value = v;
+      return;
+    }
+    var ed = td.querySelector(".ed");
+    if (!ed) return;
     if (v) ed.textContent = v;
   });
   setEditable(!mergeMode);
@@ -557,10 +641,52 @@ function renderBar(){
       html = '<span class="msg">이 날짜에 일정이 있어요</span>'
            + '<span class="acts"><button class="act" id="actPaste" type="button">덮어쓰기</button>'
            + '<button class="act ghost" id="actCancel" type="button">취소</button></span>';
+    } else if (barMode === "time"){
+      var chips = MINS.map(function(mm){
+        return '<button class="mn" type="button" data-min="'+mm+'">:'+PAD(mm)+'</button>';
+      }).join("");
+      html = '<span class="minbar"><span class="bl">분</span>'+chips+'</span>'
+           + '<span class="acts"><button class="act" id="actDone" type="button">완료</button></span>';
     }
     act.innerHTML = html;
+    if (barMode === "time") paintMinChips();
   }
   syncSwatches();
+}
+function paintMinChips(){
+  var cur = (active.c === "t" && active.i >= 0 && rows[active.i]) ? rows[active.i].t : "";
+  var mm = minuteOfClock(cur);
+  $$("#barAct .mn").forEach(function(b){
+    b.classList.toggle("on", mm !== null && Number(b.dataset.min) === mm);
+  });
+}
+function timeCellOf(i){ return $('td.c-time[data-i="'+i+'"]'); }
+function setMinutes(mm){
+  var i = active.i;
+  if (active.c !== "t" || i < 0 || !rows[i]) return false;
+  var td = timeCellOf(i);
+  if (!td) return false;
+  var inp = td.querySelector(".t-ed");
+  var cur = inp ? inp.value : (rows[i].t || "");
+  var out = withMinutes(cur, mm, parseInt(timePh(i).slice(0,2), 10));
+  rows[i].t = out;
+  if (inp) inp.value = out;
+  var ph = td.querySelector(".ph");
+  if (ph) ph.hidden = true;
+  paintMinChips();
+  save();
+  return true;
+}
+function commitTime(td, i){
+  if (!td || !rows[i]) return;
+  var inp = td.querySelector(".t-ed");
+  var raw = inp ? inp.value : (rows[i].t || "");
+  var out = formatTime(raw);
+  rows[i].t = out;
+  if (inp && inp.value !== out) inp.value = out;
+  var ph = td.querySelector(".ph");
+  if (ph) ph.hidden = out !== "";
+  flush();
 }
 function showHint(msg){
   var h = $("#hint");
@@ -690,22 +816,39 @@ $("#tbody").addEventListener("focusin", function(e){
   var td = e.target.closest("td[data-i]");
   if (!td) return;
   active = {i: Number(td.dataset.i), c: td.dataset.c};
+  if (td.dataset.c === "t"){
+    if (!mergeMode && (barMode === "style" || barMode === "time")){
+      barMode = "time"; renderBar();
+      return;
+    }
+  } else if (barMode === "time"){
+    barMode = "style"; renderBar();
+    return;
+  }
   syncSwatches();
 });
 $("#tbody").addEventListener("input", function(e){
   var td = e.target.closest("td[data-i]");
-  var ed = e.target.closest(".ed");
-  if (!td || !ed) return;
+  if (!td) return;
   var i = Number(td.dataset.i);
-  var c = td.dataset.c;
   if (!rows[i]) return;
-  var txt = ed.textContent.replace(/\u00a0/g, " ");
-  rows[i][c] = txt;
+  var txt;
+  if (td.dataset.c === "t"){
+    var inp = td.querySelector(".t-ed");
+    if (!inp) return;
+    txt = inp.value.replace(/\u00a0/g, " ");
+    rows[i].t = txt;
+  } else {
+    var ed = e.target.closest(".ed");
+    if (!ed) return;
+    txt = ed.textContent.replace(/\u00a0/g, " ");
+    rows[i].s = txt;
+  }
   var phEl = td.querySelector(".ph"); if (phEl) phEl.hidden = txt !== "";
   save();
 });
 $("#tbody").addEventListener("keydown", function(e){
-  var ed = e.target.closest(".ed");
+  var ed = e.target.closest(".ed, .t-ed");
   if (!ed) return;
   if (e.key === "Enter"){
     e.preventDefault();
@@ -730,24 +873,11 @@ $("#tbody").addEventListener("paste", function(e){
 $("#tbody").addEventListener("focusout", function(e){
   var td = e.target.closest("td[data-i]");
   if (!td || td.dataset.c !== "t") return;
-  var i = Number(td.dataset.i);
-  if (!rows[i]) return;
-  var raw = (rows[i].t || "").trim();
-  var out = null;
-  if (/^\d{3,4}$/.test(raw)){
-    var d4 = raw.length === 3 ? "0" + raw : raw;
-    out = d4.slice(0,2) + ":" + d4.slice(2);
-  } else if (/^\d{1,2}$/.test(raw)){
-    out = ("0" + raw).slice(-2) + ":00";
-  }
-  if (out && out !== raw){
-    rows[i].t = out;
-    var ed = td.querySelector(".ed");
-    if (ed) ed.textContent = out;
-    var ph = td.querySelector(".ph");
-    if (ph) ph.hidden = true;
-    save();
-  }
+  commitTime(td, Number(td.dataset.i));
+  if (barMode !== "time") return;
+  var nx = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest("td[data-i]") : null;
+  if (nx && nx.dataset.c === "t") return;   // 다른 시간 칸으로 옮겨 가면 그대로
+  barMode = "style"; renderBar();
 });
 
 $("#tbody").addEventListener("click", function(e){
@@ -849,6 +979,27 @@ $("#splitBtn").addEventListener("click", function(){
 $("#barAct").addEventListener("click", function(e){
   var t = e.target.closest("button");
   if (!t) return;
+  actTap(t);
+});
+// 분 칩은 포커스·키보드를 그대로 둔 채 바로 적용한다 (pointerdown 기본동작을 막아 blur 가 나지 않게)
+$("#barAct").addEventListener("pointerdown", function(e){
+  var t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.min == null && t.id !== "actDone") return;
+  e.preventDefault();
+  actTap(t);
+});
+function actTap(t){
+  if (t.dataset.min != null){
+    setMinutes(Number(t.dataset.min));
+    return;
+  }
+  if (t.id === "actDone"){
+    var ae = document.activeElement;
+    if (ae && ae.classList && ae.classList.contains("t-ed") && ae.blur) ae.blur();
+    barMode = "style"; renderBar();
+    return;
+  }
   if (t.id === "actCancel"){
     exitMerge();
     barMode = "style"; renderBar(); layout();
@@ -876,7 +1027,7 @@ $("#barAct").addEventListener("click", function(e){
     doPaste();
     return;
   }
-});
+}
 
 $("#bgSws").addEventListener("click", function(e){
   var b = e.target.closest(".sw");
