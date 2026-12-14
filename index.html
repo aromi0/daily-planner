@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="하루 계획표">
+<title>하루 계획표</title>
+<style>
+:root{
+  --paper:#FFFFFF;
+  --ink:#111111;
+  --ink-2:#3A3A3A;
+  --gray:#6B6B6B;
+  --mute:#9C9C9C;
+  --line:#E4E4E4;
+  --line-2:#EFEFEF;
+  --wash:#F5F5F3;
+  --rh:52px;
+  --fs:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+html,body{height:100%;margin:0}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  font-weight:400;
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+button{font-family:inherit;color:inherit;-webkit-appearance:none;appearance:none}
+
+.app{
+  height:100vh;
+  height:100dvh;
+  height:var(--app-h,100dvh);
+  display:flex;
+  flex-direction:column;
+  padding-top:max(env(safe-area-inset-top),10px);
+  padding-bottom:env(safe-area-inset-bottom);
+  padding-left:env(safe-area-inset-left);
+  padding-right:env(safe-area-inset-right);
+  overflow:hidden;
+}
+
+/* ---------- header ---------- */
+.hdr{flex:0 0 auto;padding:0 18px;border-bottom:3px double var(--ink)}
+.hdr-top{display:flex;align-items:baseline;justify-content:space-between;padding-top:2px}
+.eyebrow{font-size:9.5px;letter-spacing:.34em;color:var(--mute);font-weight:500}
+.today-btn{background:none;border:0;padding:0;font-size:9.5px;letter-spacing:.16em;color:var(--gray);cursor:pointer}
+.today-btn:active{color:var(--ink)}
+.hdr-main{display:flex;align-items:flex-end;justify-content:space-between;padding:3px 0 7px}
+.month{
+  margin:0;font-family:Hahmlet,"Noto Serif KR","Apple SD Gothic Neo",serif;
+  font-size:23px;line-height:1;font-weight:500;letter-spacing:.02em;color:var(--ink);
+  white-space:nowrap;
+}
+.month .yr{font-family:Pretendard,sans-serif;font-size:10px;letter-spacing:.18em;color:var(--mute);margin-right:7px;vertical-align:.24em;font-weight:400}
+.nav{display:flex;gap:2px;margin-bottom:-2px}
+.nav button{
+  width:30px;height:26px;border:0;background:none;padding:0;cursor:pointer;
+  font-size:17px;line-height:1;color:var(--ink-2);display:flex;align-items:center;justify-content:center;
+  border-radius:4px;
+}
+.nav button:active{background:var(--wash)}
+
+/* ---------- calendar ---------- */
+.cal{flex:0 0 auto;padding:9px 14px 3px}
+.cal-head{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:9px;letter-spacing:.14em;color:var(--mute);padding-bottom:2px}
+.cal-head span:nth-child(1){color:#5A5A5A}
+.cal-head span:nth-child(7){color:#5A5A5A}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.day{
+  height:27px;background:none;border:0;padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+}
+.day .num{
+  width:21px;height:21px;line-height:21px;border-radius:50%;
+  font-size:12px;letter-spacing:0;font-variant-numeric:tabular-nums;
+  color:var(--ink);display:block;text-align:center;
+}
+.day .dot{display:block;width:3px;height:3px;border-radius:50%;background:transparent}
+.day.has .dot{background:#B4B4B4}
+.day.out .num{color:#C9C9C9}
+.day.today .num{box-shadow:inset 0 0 0 1px #BFBFBF}
+.day.sel .num{background:var(--ink);color:#fff}
+.day.sel .dot{background:transparent}
+.day.sel.today .num{box-shadow:none}
+
+/* ---------- toolbar ---------- */
+.toolbar{flex:0 0 auto;display:flex;align-items:center;padding:4px 12px 5px;border-bottom:1px solid var(--line)}
+.tb{
+  background:none;border:0;padding:5px 7px;border-radius:5px;cursor:pointer;
+  font-size:11px;letter-spacing:.01em;color:var(--ink-2);white-space:nowrap;line-height:1;
+}
+.tb:active{background:var(--wash)}
+.tb.on{background:var(--ink);color:#fff}
+.sep{width:1px;height:11px;background:var(--line);margin:0 5px;flex:0 0 auto}
+
+/* ---------- timetable ---------- */
+.tablewrap{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 14px;display:flex}
+table{width:100%;height:100%;table-layout:fixed;border-collapse:collapse}
+thead th{
+  height:15px;padding:3px 0 2px;font-size:8.5px;letter-spacing:.2em;font-weight:500;
+  color:var(--mute);text-align:left;border-bottom:1px solid var(--line);
+}
+th.th-t{padding-left:9px;width:27%}
+tbody tr{height:var(--rh)}
+td{
+  height:var(--rh);
+  padding:0;
+  font-size:var(--fs);
+  line-height:1;
+  vertical-align:middle;
+  overflow:hidden;
+  border-bottom:1px solid var(--line-2);
+  position:relative;
+}
+td.c-time{
+  color:#4C4C4C;letter-spacing:.02em;font-variant-numeric:tabular-nums;
+  border-right:1px solid var(--line-2);
+  font-size:calc(var(--fs) * .94);
+}
+td .ed{
+  position:absolute;left:0;top:0;right:0;bottom:0;
+  display:flex;align-items:center;
+  padding:0 9px;
+  white-space:nowrap;overflow:hidden;
+  outline:none;cursor:text;
+  -webkit-user-select:text;user-select:text;
+}
+td.merged .ed{white-space:pre-wrap;line-height:1.35;align-items:flex-start;padding-top:6px;padding-bottom:6px}
+td .ed::-moz-selection,td .ed::selection{background:#111;color:#fff}
+td.c-sch:focus-within{box-shadow:inset 0 0 0 1px var(--ink)}
+td.c-sch.sel{background-image:repeating-linear-gradient(-45deg,rgba(17,17,17,.075) 0 3px,transparent 3px 6px)}
+td .ph[hidden]{display:none}
+td .ph{
+  position:absolute;left:9px;top:0;height:100%;
+  display:flex;align-items:center;
+  color:#C9C9C9;pointer-events:none;white-space:nowrap;
+}
+
+/* ---------- bottom bar ---------- */
+.bar{
+  position:relative;flex:0 0 auto;height:44px;border-top:1px solid var(--line);
+  display:flex;align-items:center;padding:0 14px;overflow:hidden;
+}
+.bar-in[hidden]{display:none!important}
+.bar-in{display:flex;align-items:center;gap:6px;width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.bar-in::-webkit-scrollbar{display:none}
+.bl{font-size:8.5px;letter-spacing:.12em;color:var(--mute);flex:0 0 auto}
+.bdiv{width:1px;height:13px;background:var(--line);flex:0 0 auto;margin:0 1px}
+.sws{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.sw{
+  width:17px;height:17px;border-radius:50%;border:1px solid #D6D6D6;background:#fff;
+  padding:0;cursor:pointer;flex:0 0 auto;
+}
+.sw.on{box-shadow:0 0 0 1.5px var(--ink);border-color:var(--ink)}
+.fw{
+  width:17px;height:17px;border-radius:4px;border:1px solid #E6E6E6;background:#fff;
+  padding:0;cursor:pointer;flex:0 0 auto;font-size:10px;line-height:1;
+  display:flex;align-items:center;justify-content:center;font-weight:500;
+}
+.fw.on{box-shadow:0 0 0 1.5px var(--ink);border-color:var(--ink)}
+.sws.dim{opacity:.38}
+.act-in{justify-content:space-between;gap:8px}
+.msg{font-size:10.5px;letter-spacing:.02em;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts{display:flex;gap:4px;flex:0 0 auto;align-items:center}
+.act{
+  border:1px solid var(--ink);background:var(--ink);color:#fff;font-size:10.5px;letter-spacing:.04em;
+  padding:5px 10px;border-radius:4px;cursor:pointer;line-height:1;white-space:nowrap;
+}
+.act.ghost{background:#fff;color:var(--ink-2);border-color:#D8D8D8}
+.act:disabled{opacity:.35;pointer-events:none}
+.hint{
+  position:fixed;left:50%;bottom:calc(44px + env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);
+  z-index:5;
+  background:var(--ink);color:#fff;font-size:10px;letter-spacing:.06em;padding:6px 10px;
+  border-radius:4px;white-space:nowrap;opacity:0;transition:opacity .18s ease;pointer-events:none;
+}
+.hint.show{opacity:1}
+
+@media (max-width:340px){
+  .sw,.fw{width:15px;height:15px}
+  .sws{gap:3px}
+  .bar{padding:0 8px}
+}
+
+/* ---------- wide ---------- */
+@media (min-width:640px){
+  body{background:#F4F4F2}
+  .app{
+    max-width:560px;margin:0 auto;background:#fff;
+    border-left:1px solid #E0E0DE;border-right:1px solid #E0E0DE;
+  }
+  .hdr{padding:0 24px}
+  .cal{padding-left:20px;padding-right:20px}
+  .toolbar{padding-left:18px;padding-right:18px}
+  .tablewrap{padding:0 18px}
+  .bar{padding:0 19px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="hdr">
+    <div class="hdr-top">
+      <span class="eyebrow">하루 계획표</span>
+      <button class="today-btn" id="todayBtn" type="button">오늘</button>
+    </div>
+    <div class="hdr-main">
+      <h1 class="month" id="monthLabel"></h1>
+      <div class="nav">
+        <button id="prevM" type="button" aria-label="이전 달">‹</button>
+        <button id="nextM" type="button" aria-label="다음 달">›</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="cal">
+    <div class="cal-head"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="cal-grid" id="calGrid"></div>
+  </section>
+
+  <div class="toolbar">
+    <button class="tb" id="addRow" type="button">+ 줄</button>
+    <button class="tb" id="delRow" type="button">− 줄</button>
+    <span class="sep"></span>
+    <button class="tb" id="copyBtn" type="button">복사</button>
+    <button class="tb" id="pasteBtn" type="button">붙여넣기</button>
+    <span class="sep"></span>
+    <button class="tb" id="mergeBtn" type="button">합치기</button>
+    <button class="tb" id="splitBtn" type="button">나누기</button>
+  </div>
+
+  <div class="tablewrap" id="tablewrap">
+    <table id="tbl">
+      <thead><tr><th class="th-t">시간</th><th class="th-s">일정</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="bar" id="bar">
+    <div class="bar-in" id="barStyle">
+      <span class="bl">배경</span>
+      <div class="sws" id="bgSws"></div>
+      <span class="bdiv"></span>
+      <span class="bl">글자</span>
+      <div class="sws" id="fgSws"></div>
+    </div>
+    <div class="bar-in act-in" id="barAct" hidden></div>
+  </div>
+  <div class="hint" id="hint"></div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var $ = function(s,r){ return (r||document).querySelector(s); };
+var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+var root = document.documentElement;
+var PAD = function(n){ return (n<10?"0":"")+n; };
+var WD = ["일","월","화","수","목","금","토"];
+
+var BG = [null,"#FCE8EE","#FDF3DC","#E4F4EC","#E5EFFB","#EFE9FA"];
+var FG = ["#111111","#6B7280","#B91C1C","#1D4ED8","#15803D","#7E22CE","#92400E"];
+var DEF_ROWS = 8;
+var MAX_ROWS = 40;
+var KEY_PREFIX = "planner:day:";
+
+var viewY, viewM;            // viewM is 0-based
+var selDate;                 // "YYYY-MM-DD"
+var rows = [];
+var active = {i:-1, c:"s"};  // last touched cell
+var mergeMode = false;
+var selSet = {};             // head index -> true
+var barMode = "style";
+var clip = null;
+var saveTimer = null;
+
+/* ---------- helpers ---------- */
+function dateStr(y,m,d){ return y+"-"+PAD(m)+"-"+PAD(d); }
+function keyOf(d){ return KEY_PREFIX + d; }
+function esc(s){
+  return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function localToday(){
+  var n = new Date();
+  return {y:n.getFullYear(), m:n.getMonth()+1, d:n.getDate(), str:dateStr(n.getFullYear(),n.getMonth()+1,n.getDate())};
+}
+function timePh(i){
+  var h = (9 + i) % 24;
+  return PAD(h)+":00";
+}
+function newRow(){ return {t:"", s:"", bg:null, fg:"#111111", span:1, parts:null}; }
+function defaultRows(){
+  var a = [];
+  for(var i=0;i<DEF_ROWS;i++) a.push(newRow());
+  return a;
+}
+function cloneRows(src){
+  return src.map(function(r){
+    return {t:r.t, s:r.s, bg:r.bg, fg:r.fg, span:r.span, parts:r.parts?r.parts.slice():null};
+  });
+}
+function normalize(arr){
+  return arr.slice(0, MAX_ROWS).map(function(r){
+    r = r || {};
+    return {
+      t: typeof r.t==="string" ? r.t : "",
+      s: typeof r.s==="string" ? r.s : "",
+      bg: (r.bg && BG.indexOf(r.bg) >= 0) ? r.bg : null,
+      fg: (r.fg && FG.indexOf(r.fg) >= 0) ? r.fg : "#111111",
+      span: Math.max(1, Math.min(MAX_ROWS, parseInt(r.span,10) || 1)),
+      parts: Array.isArray(r.parts) ? r.parts.map(String) : null
+    };
+  });
+}
+function hasContent(){
+  return rows.some(function(r){
+    return (r.s || "").trim() !== "" || (r.t || "").trim() !== "" || !!r.bg;
+  });
+}
+function shouldStore(){
+  if (hasContent()) return true;
+  if (rows.length !== DEF_ROWS) return true;
+  return rows.some(function(r){ return (r.span||1) > 1; });
+}
+
+/* ---------- storage ---------- */
+function loadDay(d){
+  var data = null;
+  try {
+    var raw = localStorage.getItem(keyOf(d));
+    if (raw) data = JSON.parse(raw);
+  } catch(e){}
+  if (data && Array.isArray(data.rows) && data.rows.length) rows = normalize(data.rows);
+  else rows = defaultRows();
+}
+function flush(){
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  try {
+    if (shouldStore()) {
+      localStorage.setItem(keyOf(selDate), JSON.stringify({
+        v: 1,
+        rows: rows.map(function(r){
+          var o = {t:r.t, s:r.s, bg:r.bg, fg:r.fg, span:r.span};
+          if (r.parts) o.parts = r.parts;
+          return o;
+        })
+      }));
+    } else {
+      localStorage.removeItem(keyOf(selDate));
+    }
+  } catch(e){}
+  paintDot(selDate);
+}
+function save(){
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 180);
+}
+function entrySet(){
+  var set = {};
+  try {
+    for (var i=0;i<localStorage.length;i++){
+      var k = localStorage.key(i);
+      if (!k || k.indexOf(KEY_PREFIX) !== 0) continue;
+      var d = k.slice(KEY_PREFIX.length);
+      try {
+        var v = JSON.parse(localStorage.getItem(k));
+        if (v && Array.isArray(v.rows) && v.rows.some(function(r){
+          return (r && ((r.s||"").trim() || (r.t||"").trim() || r.bg));
+        })) set[d] = true;
+      } catch(e){}
+    }
+  } catch(e){}
+  return set;
+}
+
+/* ---------- calendar ---------- */
+function renderCalendar(){
+  var entries = entrySet();
+  var t = localToday();
+  var first = new Date(viewY, viewM, 1);
+  var start = new Date(viewY, viewM, 1 - first.getDay());
+  var html = "";
+  for (var i=0;i<42;i++){
+    var d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+    var ds = dateStr(d.getFullYear(), d.getMonth()+1, d.getDate());
+    var cls = ["day"];
+    if (d.getMonth() !== viewM) cls.push("out");
+    if (ds === t.str) cls.push("today");
+    if (ds === selDate) cls.push("sel");
+    if (entries[ds]) cls.push("has");
+    html += '<button class="'+cls.join(" ")+'" data-d="'+ds+'" type="button">'
+          + '<span class="num">'+d.getDate()+'</span><span class="dot"></span></button>';
+  }
+  $(".cal-grid").innerHTML = html;
+  $(".month").innerHTML = '<span class="yr">'+viewY+'</span>' + (viewM+1) + '월';
+}
+function paintDot(d){
+  var btn = $('.day[data-d="'+d+'"]');
+  if (!btn) return;
+  var has = false;
+  try {
+    var v = JSON.parse(localStorage.getItem(keyOf(d)) || "null");
+    has = !!(v && Array.isArray(v.rows) && v.rows.some(function(r){
+      return (r && ((r.s||"").trim() || (r.t||"").trim() || r.bg));
+    }));
+  } catch(e){}
+  if (has) btn.classList.add("has"); else btn.classList.remove("has");
+}
+
+/* ---------- table ---------- */
+function spanOf(i){ return Math.min(rows[i].span || 1, rows.length - i); }
+function headOf(i){
+  for (var k=i;k>=0;k--){
+    if ((rows[k].span||1) > 1 && k + (rows[k].span||1) - 1 >= i) return k;
+  }
+  return i;
+}
+function renderTable(){
+  var html = "";
+  for (var i=0;i<rows.length;i++){
+    var r = rows[i];
+    var head = headOf(i);
+    var sp = (i === head) ? spanOf(i) : 1;
+    var inMerge = (i !== head);
+    html += "<tr>";
+    html += '<td class="c-time" data-i="'+i+'" data-c="t">'
+          + '<div class="ed" contenteditable="plaintext-only" spellcheck="false" autocomplete="off"></div>'
+          + '<span class="ph"'+(r.t ? " hidden" : "")+'>'+esc(timePh(i))+"</span></td>";
+    if (!inMerge){
+      var bg = r.bg || "#FFFFFF";
+      var fg = r.fg || "#111111";
+      html += '<td class="c-sch'+(sp>1?" merged":"")+(selSet[i]?" sel":"")+'"'
+            + ' data-i="'+i+'" data-c="s" rowspan="'+sp+'"'
+            + ' style="background-color:'+bg+';color:'+fg+'">'
+            + '<div class="ed" contenteditable="plaintext-only" spellcheck="false" autocomplete="off"></div>'
+            + (i === 0 ? '<span class="ph"'+(r.s ? " hidden" : "")+'>일정을 적어보세요</span>' : "")
+            + "</td>";
+    }
+    html += "</tr>";
+  }
+  $("#tbody").innerHTML = html;
+  // put the saved text in through text nodes; the cell's own textContent also holds the placeholder
+  $$("td[data-i]").forEach(function(td){
+    var ed = td.querySelector(".ed");
+    if (!ed) return;
+    var i = Number(td.dataset.i);
+    var v = td.dataset.c === "t" ? (rows[i].t || "") : (rows[i].s || "");
+    if (v) ed.textContent = v;
+  });
+  setEditable(!mergeMode);
+  layout();
+}
+function setEditable(on){
+  $$("td[data-i] .ed").forEach(function(ed){
+    var td = ed.closest("td");
+    if (!td || td.dataset.c !== "s") return;
+    ed.setAttribute("contenteditable", on ? "plaintext-only" : "false");
+  });
+}
+function headH(){ var th = $("#tbl thead"); return th ? th.getBoundingClientRect().height : 15; }
+function fsFor(rh){ return Math.min(14, Math.max(7.6, rh * 0.46)); }
+function layout(){
+  var wrap = $("#tablewrap");
+  var n = rows.length;
+  if (!n || !wrap.clientHeight) return;
+  var avail = wrap.clientHeight - headH();
+  if (avail < 20) return;
+  var rh = Math.floor((avail / n) * 100) / 100;
+  root.style.setProperty("--rh", rh + "px");
+  root.style.setProperty("--fs", fsFor(rh).toFixed(2) + "px");
+  var guard = 0, tbl = $("#tbl");
+  while (guard++ < 5){
+    var over = tbl.getBoundingClientRect().height - wrap.clientHeight;
+    if (over <= 0.6) break;
+    rh = rh - (over / n) - 0.25;
+    if (rh < 7) break;
+    root.style.setProperty("--rh", rh + "px");
+    root.style.setProperty("--fs", fsFor(rh).toFixed(2) + "px");
+  }
+}
+
+/* ---------- bar ---------- */
+function buildSwatches(){
+  var bg = $("#bgSws"), fg = $("#fgSws");
+  BG.forEach(function(c, idx){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "sw";
+    b.dataset.bg = c === null ? "" : c;
+    b.style.background = c === null ? "#FFFFFF" : c;
+    b.setAttribute("aria-label", c === null ? "흰색" : "배경 "+c);
+    bg.appendChild(b);
+  });
+  FG.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "fw";
+    b.dataset.fg = c;
+    b.style.color = c;
+    b.textContent = "가";
+    b.setAttribute("aria-label", "글자 "+c);
+    fg.appendChild(b);
+  });
+}
+function activeHead(){
+  if (active.i < 0 || active.i >= rows.length) return -1;
+  return headOf(active.i);
+}
+function syncSwatches(){
+  var h = activeHead();
+  var bgv = h >= 0 ? (rows[h].bg || "") : null;
+  var fgv = h >= 0 ? (rows[h].fg || "#111111") : null;
+  $$("#bgSws .sw").forEach(function(b){ b.classList.toggle("on", bgv !== null && b.dataset.bg === bgv); });
+  $$("#fgSws .fw").forEach(function(b){ b.classList.toggle("on", fgv !== null && b.dataset.fg === fgv); });
+  var dim = h < 0;
+  $("#bgSws").classList.toggle("dim", dim);
+  $("#fgSws").classList.toggle("dim", dim);
+}
+function renderBar(){
+  var style = $("#barStyle"), act = $("#barAct");
+  if (barMode === "style"){
+    style.hidden = false; act.hidden = true;
+  } else {
+    style.hidden = true; act.hidden = false;
+    var html = "";
+    if (barMode === "merge"){
+      var heads = Object.keys(selSet).map(Number).sort(function(a,b){return a-b;});
+      if (!heads.length){
+        html = '<span class="msg">합칠 칸을 이어서 탭하세요</span>'
+             + '<span class="acts"><button class="act ghost" id="actCancel" type="button">취소</button></span>';
+      } else {
+        var a = heads[0];
+        var b = heads[heads.length-1] + spanOf(heads[heads.length-1]) - 1;
+        var cnt = b - a + 1;
+        var ok = cnt >= 2;
+        html = '<span class="msg">'+cnt+'칸 선택됨</span>'
+             + '<span class="acts"><button class="act" id="actMerge" type="button"'+(ok?"":" disabled")+'>'+cnt+'칸 합치기</button>'
+             + '<button class="act ghost" id="actCancel" type="button">취소</button></span>';
+      }
+    } else if (barMode === "del"){
+      html = '<span class="msg">마지막 줄에 일정이 있어요</span>'
+           + '<span class="acts"><button class="act" id="actDel" type="button">지우기</button>'
+           + '<button class="act ghost" id="actCancel" type="button">취소</button></span>';
+    } else if (barMode === "paste"){
+      html = '<span class="msg">이 날짜에 일정이 있어요</span>'
+           + '<span class="acts"><button class="act" id="actPaste" type="button">덮어쓰기</button>'
+           + '<button class="act ghost" id="actCancel" type="button">취소</button></span>';
+    }
+    act.innerHTML = html;
+  }
+  syncSwatches();
+}
+function showHint(msg){
+  var h = $("#hint");
+  h.textContent = msg;
+  h.classList.add("show");
+  clearTimeout(showHint.t);
+  showHint.t = setTimeout(function(){ h.classList.remove("show"); }, 1400);
+}
+function flash(btn, msg){
+  if (btn.dataset.orig == null) btn.dataset.orig = btn.textContent;
+  btn.textContent = msg;
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){ btn.textContent = btn.dataset.orig || btn.textContent; }, 1200);
+}
+
+/* ---------- selection / merge ---------- */
+function exitMerge(){
+  if (!mergeMode && !Object.keys(selSet).length) return;
+  mergeMode = false;
+  selSet = {};
+  var b = $("#mergeBtn");
+  if (b) b.classList.remove("on");
+  if (barMode === "merge") barMode = "style";
+  setEditable(true);
+  paintSel();
+}
+function paintSel(){
+  $$("td.c-sch").forEach(function(td){
+    var i = Number(td.dataset.i);
+    td.classList.toggle("sel", !!selSet[i]);
+  });
+}
+function toggleSel(i){
+  var h = headOf(i);
+  var sp = spanOf(h);
+  if (selSet[h]) { delete selSet[h]; }
+  else {
+    var heads = Object.keys(selSet).map(Number).sort(function(a,b){return a-b;});
+    if (!heads.length) { selSet[h] = true; }
+    else {
+      var first = heads[0];
+      var last = heads[heads.length-1];
+      var lastEnd = last + spanOf(last) - 1;
+      if (h === lastEnd + 1 || h + sp - 1 === first - 1) selSet[h] = true;
+      else { selSet = {}; selSet[h] = true; }
+    }
+  }
+  paintSel();
+  renderBar();
+}
+function mergeRange(a, b){
+  for (var i=a;i<=b;i++){
+    if ((rows[i].span||1) > 1) { rows[i].span = 1; rows[i].parts = null; }
+  }
+  var parts = rows.slice(a, b+1).map(function(r){ return r.s || ""; });
+  var joined = parts.map(function(p){ return p.trim(); }).filter(function(p){ return p; }).join("\n");
+  rows[a].span = b - a + 1;
+  rows[a].parts = parts;
+  rows[a].s = joined;
+  for (var j=a+1;j<=b;j++){ rows[j].span = 1; rows[j].parts = null; }
+}
+function splitAt(i){
+  var h = headOf(i);
+  var sp = spanOf(h);
+  if (sp <= 1) return false;
+  var parts = rows[h].parts;
+  var cur = rows[h].s || "";
+  var joined = parts ? parts.map(function(p){ return p.trim(); }).filter(function(p){ return p; }).join("\n") : null;
+  rows[h].span = 1;
+  if (parts && (cur === joined || cur === "")){
+    for (var k=0;k<parts.length;k++){ if (rows[h+k]) rows[h+k].s = parts[k]; }
+  } else {
+    for (var j=1;j<sp;j++){ if (rows[h+j]) rows[h+j].s = ""; }
+  }
+  rows[h].parts = null;
+  return true;
+}
+
+/* ---------- date switching ---------- */
+function selectDate(ds, sync, keepActive){
+  flush();
+  selDate = ds;
+  var p = ds.split("-").map(Number);
+  if (sync || p[0] !== viewY || (p[1]-1) !== viewM){ viewY = p[0]; viewM = p[1]-1; }
+  loadDay(ds);
+  mergeMode = false;
+  selSet = {};
+  barMode = "style";
+  active = {i:-1, c:"s"};
+  $("#mergeBtn").classList.remove("on");
+  renderCalendar();
+  renderTable();
+  renderBar();
+}
+function goMonth(delta){
+  flush();
+  var m = viewM + delta;
+  var y = viewY;
+  while (m < 0){ m += 12; y -= 1; }
+  while (m > 11){ m -= 12; y += 1; }
+  viewY = y; viewM = m;
+  var dim = new Date(y, m+1, 0).getDate();
+  var p = selDate.split("-").map(Number);
+  var day = Math.min(p[2], dim);
+  selDate = dateStr(y, m+1, day);
+  loadDay(selDate);
+  mergeMode = false; selSet = {}; barMode = "style"; active = {i:-1,c:"s"};
+  $("#mergeBtn").classList.remove("on");
+  renderCalendar(); renderTable(); renderBar();
+}
+
+/* ---------- events ---------- */
+$(".cal-grid").addEventListener("click", function(e){
+  var b = e.target.closest(".day");
+  if (!b) return;
+  selectDate(b.dataset.d, true);
+});
+$("#prevM").addEventListener("click", function(){ goMonth(-1); });
+$("#nextM").addEventListener("click", function(){ goMonth(1); });
+$("#todayBtn").addEventListener("click", function(){
+  var t = localToday();
+  viewY = t.y; viewM = t.m-1;
+  selectDate(t.str, true);
+});
+
+$("#tbody").addEventListener("focusin", function(e){
+  var td = e.target.closest("td[data-i]");
+  if (!td) return;
+  active = {i: Number(td.dataset.i), c: td.dataset.c};
+  syncSwatches();
+});
+$("#tbody").addEventListener("input", function(e){
+  var td = e.target.closest("td[data-i]");
+  var ed = e.target.closest(".ed");
+  if (!td || !ed) return;
+  var i = Number(td.dataset.i);
+  var c = td.dataset.c;
+  if (!rows[i]) return;
+  var txt = ed.textContent.replace(/\u00a0/g, " ");
+  rows[i][c] = txt;
+  var phEl = td.querySelector(".ph"); if (phEl) phEl.hidden = txt !== "";
+  save();
+});
+$("#tbody").addEventListener("keydown", function(e){
+  var ed = e.target.closest(".ed");
+  if (!ed) return;
+  if (e.key === "Enter"){
+    e.preventDefault();
+    ed.blur();
+  }
+});
+$("#tbody").addEventListener("paste", function(e){
+  var td = e.target.closest("td[data-i]");
+  var ed = e.target.closest(".ed");
+  if (!td || !ed) return;
+  e.preventDefault();
+  var txt = (e.clipboardData || window.clipboardData).getData("text/plain") || "";
+  txt = txt.replace(/[\r\n\t]+/g, " ").slice(0, 400);
+  try {
+    if (document.execCommand) { document.execCommand("insertText", false, txt); return; }
+  } catch(err){}
+  ed.textContent = (ed.textContent + txt).slice(0, 400);
+  rows[Number(td.dataset.i)][td.dataset.c] = ed.textContent;
+  save();
+});
+
+$("#tbody").addEventListener("focusout", function(e){
+  var td = e.target.closest("td[data-i]");
+  if (!td || td.dataset.c !== "t") return;
+  var i = Number(td.dataset.i);
+  if (!rows[i]) return;
+  var raw = (rows[i].t || "").trim();
+  var out = null;
+  if (/^\d{3,4}$/.test(raw)){
+    var d4 = raw.length === 3 ? "0" + raw : raw;
+    out = d4.slice(0,2) + ":" + d4.slice(2);
+  } else if (/^\d{1,2}$/.test(raw)){
+    out = ("0" + raw).slice(-2) + ":00";
+  }
+  if (out && out !== raw){
+    rows[i].t = out;
+    var ed = td.querySelector(".ed");
+    if (ed) ed.textContent = out;
+    var ph = td.querySelector(".ph");
+    if (ph) ph.hidden = true;
+    save();
+  }
+});
+
+$("#tbody").addEventListener("click", function(e){
+  var td = e.target.closest("td.c-sch");
+  if (!td || !mergeMode) return;
+  e.preventDefault();
+  toggleSel(Number(td.dataset.i));
+});
+
+$("#addRow").addEventListener("click", function(){
+  exitMerge();
+  barMode = "style"; renderBar();
+  if (rows.length >= MAX_ROWS){ flash($("#addRow"), "최대"); return; }
+  rows.push(newRow());
+  save();
+  renderTable();
+  flush();
+});
+$("#delRow").addEventListener("click", function(){
+  if (rows.length <= 1){ flash($("#delRow"), "1줄"); return; }
+  exitMerge();
+  barMode = "style";
+  var last = rows.length - 1;
+  var h = headOf(last);
+  var r = rows[h];
+  var busy = ((r.s||"").trim() !== "" || (r.t||"").trim() !== "" || (rows[last].s||"").trim() !== "" || (rows[last].t||"").trim() !== "");
+  if (busy){ barMode = "del"; renderBar(); return; }
+  doDel();
+});
+function doDel(){
+  var last = rows.length - 1;
+  for (var k=0;k<=last;k++){
+    if ((rows[k].span||1) > 1 && k + (rows[k].span||1) - 1 >= last){
+      rows[k].span -= 1;
+      if (rows[k].parts) rows[k].parts.pop();
+      break;
+    }
+  }
+  rows.pop();
+  rows.forEach(function(r){ if ((r.span||1) > rows.length) r.span = 1; });
+  barMode = "style";
+  save(); renderTable(); renderBar(); flush();
+}
+
+$("#copyBtn").addEventListener("click", function(){
+  exitMerge();
+  barMode = "style"; renderBar();
+  clip = {rows: cloneRows(rows)};
+  try { sessionStorage.setItem("planner:clip", JSON.stringify(clip)); } catch(e){}
+  flash($("#copyBtn"), "복사됨");
+});
+$("#pasteBtn").addEventListener("click", function(){
+  exitMerge();
+  barMode = "style";
+  if (!clip){ renderBar(); flash($("#pasteBtn"), "복사 없음"); return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (hasContent()){ barMode = "paste"; renderBar(); }
+  else doPaste();
+});
+function doPaste(){
+  rows = normalize(cloneRows(clip.rows));
+  if (!rows.length) rows = defaultRows();
+  mergeMode = false; selSet = {}; barMode = "style"; active = {i:-1,c:"s"};
+  $("#mergeBtn").classList.remove("on");
+  renderTable(); renderBar();
+  flush();
+  renderCalendar();
+  flash($("#pasteBtn"), "붙여넣음");
+}
+
+$("#mergeBtn").addEventListener("click", function(){
+  if (barMode !== "merge" && !mergeMode){ barMode = "style"; }
+  if (mergeMode){
+    mergeMode = false; selSet = {}; barMode = "style";
+    $("#mergeBtn").classList.remove("on");
+    setEditable(true); paintSel(); renderBar();
+    return;
+  }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  mergeMode = true; selSet = {}; barMode = "merge";
+  $("#mergeBtn").classList.add("on");
+  setEditable(false);
+  layout();
+  renderBar();
+});
+$("#splitBtn").addEventListener("click", function(){
+  var wasMerging = mergeMode;
+  exitMerge();
+  barMode = "style"; renderBar();
+  if (wasMerging) layout();
+  var i = active.i >= 0 ? active.i : 0;
+  var h = headOf(i);
+  if (spanOf(h) <= 1){ flash($("#splitBtn"), "합친 칸 없음"); return; }
+  splitAt(i);
+  save(); renderTable(); flush();
+  flash($("#splitBtn"), "나눔");
+});
+
+$("#barAct").addEventListener("click", function(e){
+  var t = e.target.closest("button");
+  if (!t) return;
+  if (t.id === "actCancel"){
+    exitMerge();
+    barMode = "style"; renderBar(); layout();
+    return;
+  }
+  if (t.id === "actMerge"){
+    var heads = Object.keys(selSet).map(Number).sort(function(a,b){return a-b;});
+    if (heads.length){
+      var a = heads[0];
+      var lastH = heads[heads.length-1];
+      var b = lastH + spanOf(lastH) - 1;
+      if (b - a + 1 >= 2) mergeRange(a, b);
+    }
+    mergeMode = false; selSet = {}; barMode = "style";
+    $("#mergeBtn").classList.remove("on");
+    save(); renderTable(); renderBar(); flush();
+    return;
+  }
+  if (t.id === "actDel"){
+    doDel();
+    return;
+  }
+  if (t.id === "actPaste"){
+    barMode = "style"; renderBar();
+    doPaste();
+    return;
+  }
+});
+
+$("#bgSws").addEventListener("click", function(e){
+  var b = e.target.closest(".sw");
+  if (!b) return;
+  var h = activeHead();
+  if (h < 0){ showHint("먼저 칸을 탭하세요"); return; }
+  rows[h].bg = b.dataset.bg || null;
+  var td = $('td.c-sch[data-i="'+h+'"]');
+  if (td) td.style.background = rows[h].bg || "#FFFFFF";
+  syncSwatches(); save();
+});
+$("#fgSws").addEventListener("click", function(e){
+  var b = e.target.closest(".fw");
+  if (!b) return;
+  var h = activeHead();
+  if (h < 0){ showHint("먼저 칸을 탭하세요"); return; }
+  rows[h].fg = b.dataset.fg;
+  var td = $('td.c-sch[data-i="'+h+'"]');
+  if (td) td.style.color = rows[h].fg;
+  syncSwatches(); save();
+});
+
+window.addEventListener("resize", function(){ layout(); });
+window.addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", function(){ if (document.hidden) flush(); });
+window.addEventListener("orientationchange", function(){ setTimeout(layout, 250); });
+if (window.visualViewport){
+  var vv = window.visualViewport;
+  var onVV = function(){
+    if (vv.height && vv.height < window.innerHeight - 80){
+      root.style.setProperty("--app-h", Math.round(vv.height) + "px");
+    } else {
+      root.style.removeProperty("--app-h");
+    }
+    layout();
+  };
+  vv.addEventListener("resize", onVV);
+}
+if (window.ResizeObserver){
+  new ResizeObserver(function(){ layout(); }).observe($("#tablewrap"));
+}
+
+/* ---------- boot ---------- */
+function boot(){
+  buildSwatches();
+  var t = localToday();
+  viewY = t.y; viewM = t.m - 1; selDate = t.str;
+  try {
+    var c = sessionStorage.getItem("planner:clip");
+    if (c) clip = JSON.parse(c);
+  } catch(e){}
+  loadDay(selDate);
+  renderCalendar();
+  renderTable();
+  renderBar();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(layout, 0); });
+}
+boot();
+})();
+</script>
+</body>
+</html>
