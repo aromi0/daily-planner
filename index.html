@@ -102,38 +102,6 @@ button{font-family:inherit;color:inherit;-webkit-appearance:none;appearance:none
 .tb.on{background:var(--ink);color:#fff}
 .sep{width:1px;height:11px;background:var(--line);margin:0 5px;flex:0 0 auto}
 
-/* ---------- start hour ---------- */
-.hdr-tools{display:flex;align-items:center;gap:11px}
-.start-btn{
-  background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:baseline;gap:3px;
-  font-size:9.5px;letter-spacing:.16em;color:var(--gray);font-variant-numeric:tabular-nums;
-}
-.start-btn .v{
-  color:var(--ink);letter-spacing:.06em;font-weight:500;
-  border-bottom:1px solid #D3D3D3;padding-bottom:1px;
-}
-.start-btn:active .v{border-bottom-color:var(--ink)}
-
-/* ---------- hour sheet ---------- */
-.hsheet{
-  position:fixed;left:0;right:0;z-index:6;
-  bottom:calc(44px + env(safe-area-inset-bottom));
-  background:#fff;border-top:1px solid var(--ink);
-  padding:9px 14px 10px;display:none;
-  box-shadow:0 -3px 20px rgba(17,17,17,.07);
-}
-.hsheet.open{display:block}
-.hs-head{display:flex;align-items:baseline;justify-content:space-between;padding:0 2px 7px}
-.hs-title{font-size:8.5px;letter-spacing:.2em;color:var(--mute)}
-.hs-val{font-size:12px;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
-.hs-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.hs-grid button{
-  height:31px;border:1px solid #E9E9E9;background:#fff;border-radius:4px;padding:0;cursor:pointer;
-  font-size:11.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--ink-2);
-}
-.hs-grid button:active{border-color:var(--ink)}
-.hs-grid button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-
 /* ---------- timetable ---------- */
 .tablewrap{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 14px;display:flex}
 table{width:100%;height:100%;table-layout:fixed;border-collapse:collapse}
@@ -219,21 +187,6 @@ td .ph{
 }
 .act.ghost{background:#fff;color:var(--ink-2);border-color:#D8D8D8}
 .act:disabled{opacity:.35;pointer-events:none}
-.minbar{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;overflow:hidden}
-.mn{
-  flex:0 0 auto;border:1px solid #E6E6E6;background:#fff;color:var(--ink-2);
-  font-size:10px;line-height:1;letter-spacing:0;padding:4px 5px;border-radius:4px;
-  cursor:pointer;font-variant-numeric:tabular-nums;
-}
-.mn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.mn.mnh{background:var(--wash);border-color:#D8D8D8;color:var(--ink);letter-spacing:.02em}
-.mn.mnh:active{border-color:var(--ink)}
-.mn.mnh .cv{font-size:8px;color:var(--mute);margin-left:1px;vertical-align:.08em}
-.mn.mnh .cv.pick{color:var(--ink)}
-@media (max-width:340px){
-  .mn{font-size:9.5px;padding:4px 4px}
-  .minbar{gap:3px}
-}
 .hint{
   position:fixed;left:50%;bottom:calc(44px + env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);
   z-index:5;
@@ -260,7 +213,6 @@ td .ph{
   .toolbar{padding-left:18px;padding-right:18px}
   .tablewrap{padding:0 18px}
   .bar{padding:0 19px}
-  .hsheet{max-width:560px;margin:0 auto;padding-left:20px;padding-right:20px}
 }
 </style>
 </head>
@@ -270,10 +222,7 @@ td .ph{
   <header class="hdr">
     <div class="hdr-top">
       <span class="eyebrow">하루 계획표</span>
-      <div class="hdr-tools">
-        <button class="start-btn" id="startBtn" type="button" aria-label="계획표 시작 시간"><span>시작</span><span class="v" id="startVal">09:00</span></button>
-        <button class="today-btn" id="todayBtn" type="button">오늘</button>
-      </div>
+      <button class="today-btn" id="todayBtn" type="button">오늘</button>
     </div>
     <div class="hdr-main">
       <h1 class="month" id="monthLabel"></h1>
@@ -317,13 +266,6 @@ td .ph{
     </div>
     <div class="bar-in act-in" id="barAct" hidden></div>
   </div>
-  <div class="hsheet" id="hSheet" aria-hidden="true">
-    <div class="hs-head">
-      <span class="hs-title" id="hsTitle">시작 시간</span>
-      <span class="hs-val" id="hsVal">09:00</span>
-    </div>
-    <div class="hs-grid" id="hsGrid"></div>
-  </div>
   <div class="hint" id="hint"></div>
 
 </div>
@@ -343,6 +285,7 @@ var FG = ["#111111","#6B7280","#B91C1C","#1D4ED8","#15803D","#7E22CE","#92400E"]
 var DEF_ROWS = 8;
 var MAX_ROWS = 40;
 var KEY_PREFIX = "planner:day:";
+var TIME_HINT = "07:30";      // 첫 줄에만 보이는 연한 시간 힌트
 
 var viewY, viewM;            // viewM is 0-based
 var selDate;                 // "YYYY-MM-DD"
@@ -353,8 +296,6 @@ var selSet = {};             // head index -> true
 var barMode = "style";
 var clip = null;
 var saveTimer = null;
-var startHour = 9;           // 계획표 기본 시작 시각 (0~23)
-var hourSheet = null;        // "start" | "cell" | null
 
 /* ---------- helpers ---------- */
 function dateStr(y,m,d){ return y+"-"+PAD(m)+"-"+PAD(d); }
@@ -366,33 +307,8 @@ function localToday(){
   var n = new Date();
   return {y:n.getFullYear(), m:n.getMonth()+1, d:n.getDate(), str:dateStr(n.getFullYear(),n.getMonth()+1,n.getDate())};
 }
-var START_KEY = "planner:startHour";
-function timePh(i){
-  var h = (startHour + i) % 24;
-  return PAD(h)+":00";
-}
-function rowHour(i){ return (startHour + i) % 24; }
-function readStartHour(){
-  try {
-    var v = parseInt(localStorage.getItem(START_KEY), 10);
-    if (v >= 0 && v <= 23) startHour = v;
-  } catch(e){}
-}
-function setStartHour(h){
-  h = parseInt(h, 10);
-  if (!(h >= 0 && h <= 23)) return;
-  startHour = h;
-  try { localStorage.setItem(START_KEY, String(h)); } catch(e){}
-  paintStartLabel();
-  renderTable();
-}
-function paintStartLabel(){
-  var el = $("#startVal");
-  if (el) el.textContent = PAD(startHour)+":00";
-}
 
 /* ---------- time text -> HH:MM ---------- */
-var MINS = [0,10,15,20,30,40,45,50];
 function mkTime(h, m){
   if (!(h >= 0 && h <= 23) || !(m >= 0 && m <= 59)) return null;
   return PAD(h)+":"+PAD(m);
@@ -400,7 +316,7 @@ function mkTime(h, m){
 function normPart(part){
   var p = String(part == null ? "" : part).replace(/\u00a0/g," ").replace(/\s+/g," ").trim();
   if (!p) return null;
-  var m = p.match(/^(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분?)?$/);
+  var m = p.match(/^(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분?)?$/);
   if (m) return mkTime(+m[1], m[2] === undefined ? 0 : +m[2]);
   m = p.match(/^(\d{1,4})$/);
   if (m){
@@ -431,23 +347,7 @@ function formatTime(raw){
   var one = normPart(s);
   return one || s;   // 못 알아보는 글자는 적은 그대로 둔다
 }
-function firstClock(raw){
-  var s = String(raw == null ? "" : raw).replace(/\u00a0/g," ").trim();
-  var parts = splitRange(s);
-  return normPart(parts ? parts[0] : s);
-}
-function withMinutes(raw, mm, fallbackHour){
-  var s = String(raw == null ? "" : raw).replace(/\u00a0/g," ").trim();
-  var parts = splitRange(s);
-  var head = firstClock(parts ? parts[0] : s);
-  var h = head ? parseInt(head.slice(0,2), 10) : fallbackHour;
-  if (parts) return PAD(h)+":"+PAD(mm) + "~" + normPart(parts[1]);
-  return PAD(h)+":"+PAD(mm);
-}
-function minuteOfClock(raw){
-  var head = firstClock(raw);
-  return head ? parseInt(head.slice(3,5), 10) : null;
-}
+
 function newRow(){ return {t:"", s:"", bg:null, fg:"#111111", span:1, parts:null}; }
 function defaultRows(){
   var a = [];
@@ -591,11 +491,12 @@ function renderTable(){
     html += "<tr>";
     html += '<td class="c-time" data-i="'+i+'" data-c="t">'
           + '<input class="t-ed" type="text" inputmode="text" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="시간">'
-          + '<span class="ph"'+(r.t ? " hidden" : "")+'>'+esc(timePh(i))+"</span></td>";
+          + (i === 0 ? '<span class="ph"'+(r.t ? " hidden" : "")+'>'+esc(TIME_HINT)+"</span>" : "")
+          + "</td>";
     if (!inMerge){
       var bg = r.bg || "#FFFFFF";
       var fg = r.fg || "#111111";
-      html += '<td class="c-sch'+(sp>1?" merged":"")+(selSet[i]?" sel":"")+'"'
+      html += '<td class="c-sch'+(sp>1?" merged":"")+(selSet[i]? " sel":"")+'"'
             + ' data-i="'+i+'" data-c="s" rowspan="'+sp+'"'
             + ' style="background-color:'+bg+';color:'+fg+'">'
             + '<div class="ed" contenteditable="plaintext-only" spellcheck="false" autocomplete="off"></div>'
@@ -689,7 +590,6 @@ function syncSwatches(){
 }
 function renderBar(){
   var style = $("#barStyle"), act = $("#barAct");
-  if (barMode !== "time") closeSheet();
   if (barMode === "style"){
     style.hidden = false; act.hidden = true;
   } else {
@@ -717,128 +617,12 @@ function renderBar(){
       html = '<span class="msg">이 날짜에 일정이 있어요</span>'
            + '<span class="acts"><button class="act" id="actPaste" type="button">덮어쓰기</button>'
            + '<button class="act ghost" id="actCancel" type="button">취소</button></span>';
-    } else if (barMode === "time"){
-      var chips = MINS.map(function(mm){
-        return '<button class="mn" type="button" data-min="'+mm+'">:'+PAD(mm)+'</button>';
-      }).join("");
-      html = '<span class="minbar">'
-           + '<button class="mn mnh" id="hourChip" type="button" aria-label="시 고르기">'
-           + '<span id="hourChipVal">'+PAD(hourOfActive())+'</span>시<span class="cv" id="hourChipCv">▾</span></button>'
-           + chips
-           + '</span>'
-           + '<span class="acts"><button class="act" id="actDone" type="button">완료</button></span>';
     }
     act.innerHTML = html;
-    if (barMode === "time"){ paintMinChips(); paintHourChip(); }
   }
   syncSwatches();
 }
-function paintMinChips(){
-  var cur = (active.c === "t" && active.i >= 0 && rows[active.i]) ? rows[active.i].t : "";
-  var mm = minuteOfClock(cur);
-  $$("#barAct .mn").forEach(function(b){
-    b.classList.toggle("on", mm !== null && Number(b.dataset.min) === mm);
-  });
-}
-/* ---------- hour sheet (시 고르기) ---------- */
-function hourOfActive(){
-  var i = active.i;
-  if (active.c !== "t" || i < 0 || !rows[i]) return startHour;
-  var head = firstClock(rows[i].t || "");
-  return head ? parseInt(head.slice(0,2), 10) : rowHour(i);
-}
-function paintHourChip(){
-  var el = $("#hourChipVal");
-  if (el) el.textContent = PAD(hourOfActive());
-}
-function buildHourGrid(){
-  var g = $("#hsGrid");
-  if (!g || g.children.length) return;
-  var html = "";
-  for (var h=0;h<24;h++){
-    html += '<button type="button" data-h="'+h+'">'+PAD(h)+'</button>';
-  }
-  g.innerHTML = html;
-}
-function sheetHour(){
-  if (hourSheet === "start") return startHour;
-  if (hourSheet === "cell") return hourOfActive();
-  return null;
-}
-function paintSheet(){
-  var cur = sheetHour();
-  $$("#hsGrid button").forEach(function(b){
-    b.classList.toggle("on", Number(b.dataset.h) === cur);
-  });
-  var v = $("#hsVal"); if (v) v.textContent = cur == null ? "—" : PAD(cur)+":00";
-  var t = $("#hsTitle"); if (t) t.textContent = hourSheet === "start" ? "시작 시간" : "시";
-}
-function sheetOpen(){ return !!(hourSheet && $("#hSheet").classList.contains("open")); }
-function openSheet(mode){
-  hourSheet = mode;
-  tileGuard = null;
-  buildHourGrid();
-  paintSheet();
-  var s = $("#hSheet");
-  s.classList.add("open");
-  s.setAttribute("aria-hidden", "false");
-}
-function closeSheet(){
-  hourSheet = null;
-  var s = $("#hSheet");
-  if (!s || !s.classList.contains("open")) return;
-  s.classList.remove("open");
-  s.setAttribute("aria-hidden", "true");
-}
-function toggleSheet(mode){
-  if (hourSheet === mode && sheetOpen()) closeSheet();
-  else openSheet(mode);
-}
-function applyHour(h){
-  h = parseInt(h, 10);
-  if (!(h >= 0 && h <= 23)) return;
-  if (hourSheet === "start"){
-    setStartHour(h);
-    closeSheet();
-    return;
-  }
-  var i = active.i;
-  if (active.c !== "t" || i < 0 || !rows[i]) { closeSheet(); return; }
-  var td = timeCellOf(i);
-  var inp = td ? td.querySelector(".t-ed") : null;
-  var cur = inp ? inp.value : (rows[i].t || "");
-  var parts = splitRange(String(cur == null ? "" : cur).replace(/\u00a0/g, " ").trim());
-  var mm = minuteOfClock(parts ? parts[0] : cur);
-  if (mm === null) mm = 0;
-  var out = parts ? PAD(h)+":"+PAD(mm)+"~"+normPart(parts[1]) : PAD(h)+":"+PAD(mm);
-  rows[i].t = out;
-  if (inp) inp.value = out;
-  if (td){
-    var ph = td.querySelector(".ph");
-    if (ph) ph.hidden = true;
-  }
-  paintMinChips();
-  paintHourChip();
-  save();
-  closeSheet();
-}
-function timeCellOf(i){ return $('td.c-time[data-i="'+i+'"]'); }
-function setMinutes(mm){
-  var i = active.i;
-  if (active.c !== "t" || i < 0 || !rows[i]) return false;
-  var td = timeCellOf(i);
-  if (!td) return false;
-  var inp = td.querySelector(".t-ed");
-  var cur = inp ? inp.value : (rows[i].t || "");
-  var out = withMinutes(cur, mm, parseInt(timePh(i).slice(0,2), 10));
-  rows[i].t = out;
-  if (inp) inp.value = out;
-  var ph = td.querySelector(".ph");
-  if (ph) ph.hidden = true;
-  paintMinChips();
-  save();
-  return true;
-}
+
 function commitTime(td, i){
   if (!td || !rows[i]) return;
   var inp = td.querySelector(".t-ed");
@@ -973,47 +757,11 @@ $("#todayBtn").addEventListener("click", function(){
   viewY = t.y; viewM = t.m-1;
   selectDate(t.str, true);
 });
-$("#startBtn").addEventListener("click", function(){
-  toggleSheet("start");
-});
-// 시 고르기: 시간 칸의 포커스를 그대로 둔 채 시를 바로 적용한다
-var tileGuard = null;
-$("#hSheet").addEventListener("pointerdown", function(e){
-  var b = e.target.closest("button[data-h]");
-  if (!b) return;
-  e.preventDefault();
-  tileGuard = b.dataset.h;
-  applyHour(b.dataset.h);
-});
-// pointerdown 이 없는 환경에서도 고를 수 있게 click 도 받는다 (두 번 적용하지 않음)
-$("#hSheet").addEventListener("click", function(e){
-  var b = e.target.closest("button[data-h]");
-  if (!b) return;
-  if (b.dataset.h === tileGuard){ tileGuard = null; return; }
-  applyHour(b.dataset.h);
-});
-document.addEventListener("pointerdown", function(e){
-  if (!sheetOpen()) return;
-  if (e.target.closest && (e.target.closest("#hSheet") || e.target.closest("#startBtn") || e.target.closest("#hourChip"))) return;
-  closeSheet();
-}, true);
-document.addEventListener("keydown", function(e){
-  if (e.key === "Escape" && sheetOpen()) closeSheet();
-});
 
 $("#tbody").addEventListener("focusin", function(e){
   var td = e.target.closest("td[data-i]");
   if (!td) return;
   active = {i: Number(td.dataset.i), c: td.dataset.c};
-  if (td.dataset.c === "t"){
-    if (!mergeMode && (barMode === "style" || barMode === "time")){
-      barMode = "time"; renderBar();
-      return;
-    }
-  } else if (barMode === "time"){
-    barMode = "style"; renderBar();
-    return;
-  }
   syncSwatches();
 });
 $("#tbody").addEventListener("input", function(e){
@@ -1063,10 +811,6 @@ $("#tbody").addEventListener("focusout", function(e){
   var td = e.target.closest("td[data-i]");
   if (!td || td.dataset.c !== "t") return;
   commitTime(td, Number(td.dataset.i));
-  if (barMode !== "time") return;
-  var nx = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest("td[data-i]") : null;
-  if (nx && nx.dataset.c === "t") return;   // 다른 시간 칸으로 옮겨 가면 그대로
-  barMode = "style"; renderBar();
 });
 
 $("#tbody").addEventListener("click", function(e){
@@ -1168,34 +912,9 @@ $("#splitBtn").addEventListener("click", function(){
 $("#barAct").addEventListener("click", function(e){
   var t = e.target.closest("button");
   if (!t) return;
-  // 시 칩은 pointerdown 에서 이미 열고 닫았으므로 뒤따르는 click 은 건너뛴다
-  if (t.id === "hourChip" && t.dataset.pd === "1"){ delete t.dataset.pd; return; }
-  actTap(t);
-});
-// 분 칩은 포커스·키보드를 그대로 둔 채 바로 적용한다 (pointerdown 기본동작을 막아 blur 가 나지 않게)
-$("#barAct").addEventListener("pointerdown", function(e){
-  var t = e.target.closest("button");
-  if (!t) return;
-  if (t.dataset.min == null && t.id !== "actDone" && t.id !== "hourChip") return;
-  e.preventDefault();
-  if (t.id === "hourChip") t.dataset.pd = "1";
   actTap(t);
 });
 function actTap(t){
-  if (t.id === "hourChip"){
-    toggleSheet("cell");
-    return;
-  }
-  if (t.dataset.min != null){
-    setMinutes(Number(t.dataset.min));
-    return;
-  }
-  if (t.id === "actDone"){
-    var ae = document.activeElement;
-    if (ae && ae.classList && ae.classList.contains("t-ed") && ae.blur) ae.blur();
-    barMode = "style"; renderBar();
-    return;
-  }
   if (t.id === "actCancel"){
     exitMerge();
     barMode = "style"; renderBar(); layout();
@@ -1269,9 +988,6 @@ if (window.ResizeObserver){
 /* ---------- boot ---------- */
 function boot(){
   buildSwatches();
-  readStartHour();
-  buildHourGrid();
-  paintStartLabel();
   var t = localToday();
   viewY = t.y; viewM = t.m - 1; selDate = t.str;
   try {
