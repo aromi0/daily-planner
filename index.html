@@ -21,7 +21,7 @@
   --fs:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{color-scheme:light;-webkit-text-size-adjust:100%}
+html{color-scheme:light;-webkit-text-size-adjust:100%;overflow:hidden}
 html,body{height:100%;margin:0}
 body{
   background:var(--paper);
@@ -29,16 +29,18 @@ body{
   font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
   font-weight:400;
   height:100vh;
-  height:100dvh;
+  height:var(--app-h,100svh);
   overflow:hidden;
   overscroll-behavior:none;
 }
 button{font-family:inherit;color:inherit;-webkit-appearance:none;appearance:none}
 
+/* 키보드가 올라와도 이 높이는 줄지 않는다(--app-h 는 키보드가 닫혀 있을 때 잰 값).
+   대신 적고 있는 칸이 키보드 위로 보이도록 시트 전체를 --kb-shift 만큼 들어올린다. */
 .app{
   height:100vh;
-  height:100dvh;
-  height:var(--app-h,100dvh);
+  height:var(--app-h,100svh);
+  transform:translateY(calc(0px - var(--kb-shift,0px)));
   display:flex;
   flex-direction:column;
   padding-top:max(env(safe-area-inset-top),10px);
@@ -965,21 +967,95 @@ $("#fgSws").addEventListener("click", function(e){
   syncSwatches(); save();
 });
 
-window.addEventListener("resize", function(){ layout(); });
+/* ---------- viewport: 키보드는 시트를 찌그러뜨리지 않고 들어올린다 ----------
+   --app-h  : 키보드가 닫혀 있을 때 잰 화면 높이(px). 입력 중에도 줄이지 않는다.
+   --kb-shift: 입력 중 적고 있는 칸이 키보드 위로 보이도록 시트를 들어올린 높이(px). */
+var appH = 0;      // locked sheet height, measured with the keyboard down
+var lockW = 0;     // window width the lock was measured at
+var kbShift = 0;   // how far the sheet is lifted while typing
+
+function editFocus(){
+  var el = document.activeElement;
+  if (!el || el === document.body || el === root) return false;
+  var tag = el.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return el.isContentEditable === true;
+}
+function winH(){ return Math.round(window.innerHeight || root.clientHeight || 0); }
+function visTop(){   // 화면에 보이는 영역의 아래 끝 = 키보드 윗변
+  var v = window.visualViewport;
+  if (!v || !v.height) return winH();
+  return Math.round(v.height + (v.offsetTop || 0));
+}
+function lockAppH(h, w){
+  h = Math.round(h || 0);
+  if (!(h > 0)) return;
+  appH = h;
+  lockW = Math.round(w || window.innerWidth);
+  root.style.setProperty("--app-h", h + "px");
+}
+var relockT = null;
+function syncViewport(){
+  var w = Math.round(window.innerWidth);
+  var ih = winH();
+  if (!appH || w !== lockW){ lockAppH(ih, w); layout(); return; }
+  if (editFocus()){ layout(); return; }            // 입력 중에는 높이를 절대 줄이지 않는다
+  if (ih >= appH - 8){ lockAppH(ih, w); layout(); return; }
+  layout();
+  // 줄어든 경우: 키보드가 닫히는 중일 수 있으니 잠깐 기다렸다 확인한다
+  if (relockT) return;
+  relockT = setTimeout(function(){
+    relockT = null;
+    if (editFocus()) return;
+    lockAppH(winH(), Math.round(window.innerWidth));
+    layout();
+  }, 260);
+}
+function setShift(px){
+  px = Math.max(0, Math.round(px || 0));
+  if (px === kbShift) return;
+  kbShift = px;
+  if (px) root.style.setProperty("--kb-shift", px + "px");
+  else root.style.removeProperty("--kb-shift");
+}
+function revealFocused(){
+  var top = visTop();
+  if (!appH || !editFocus() || !(top > 0) || top >= appH - 80){ setShift(0); return; }
+  setShift(0);                              // 매번 처음부터 다시 재서 겹쳐 올라가지 않게
+  var r = document.activeElement.getBoundingClientRect();
+  var limit = Math.min(top, appH) - 10;     // 열고 있는 칸의 아래끝이 있으면 좋은 위치
+  var shift = Math.ceil(r.bottom - limit);
+  if (!(shift > 0)){ setShift(0); return; }
+  shift = Math.min(shift, Math.round(r.bottom - 12), Math.max(0, appH - 70));
+  setShift(Math.max(0, shift));
+}
+function backToTop(){
+  try { window.scrollTo(0, 0); } catch(e){}
+  var sc = document.scrollingElement;
+  if (sc && (sc.scrollTop || sc.scrollLeft)){ sc.scrollTop = 0; sc.scrollLeft = 0; }
+}
+
+window.addEventListener("resize", function(){ syncViewport(); revealFocused(); });
 window.addEventListener("pagehide", flush);
 document.addEventListener("visibilitychange", function(){ if (document.hidden) flush(); });
-window.addEventListener("orientationchange", function(){ setTimeout(layout, 250); });
+window.addEventListener("orientationchange", function(){
+  setTimeout(function(){ syncViewport(); revealFocused(); }, 250);
+});
+document.addEventListener("focusin", function(){
+  setTimeout(function(){ syncViewport(); revealFocused(); }, 0);
+});
+document.addEventListener("focusout", function(){
+  setTimeout(function(){
+    if (editFocus()) return;            // 다른 칸으로 바로 옮겨간 경우
+    setShift(0);
+    backToTop();
+  }, 0);
+  setTimeout(function(){ if (!editFocus()) syncViewport(); }, 240);
+});
 if (window.visualViewport){
-  var vv = window.visualViewport;
-  var onVV = function(){
-    if (vv.height && vv.height < window.innerHeight - 80){
-      root.style.setProperty("--app-h", Math.round(vv.height) + "px");
-    } else {
-      root.style.removeProperty("--app-h");
-    }
-    layout();
-  };
-  vv.addEventListener("resize", onVV);
+  var vport = window.visualViewport;
+  vport.addEventListener("resize", function(){ syncViewport(); revealFocused(); });
+  vport.addEventListener("scroll", function(){ revealFocused(); });
 }
 if (window.ResizeObserver){
   new ResizeObserver(function(){ layout(); }).observe($("#tablewrap"));
@@ -987,6 +1063,7 @@ if (window.ResizeObserver){
 
 /* ---------- boot ---------- */
 function boot(){
+  syncViewport();          // 시트 높이를 먼저 잠그고 첫 그리기를 한다
   buildSwatches();
   var t = localToday();
   viewY = t.y; viewM = t.m - 1; selDate = t.str;
