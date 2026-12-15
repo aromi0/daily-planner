@@ -776,6 +776,7 @@ function paintSheet(){
 function sheetOpen(){ return !!(hourSheet && $("#hSheet").classList.contains("open")); }
 function openSheet(mode){
   hourSheet = mode;
+  tileGuard = null;
   buildHourGrid();
   paintSheet();
   var s = $("#hSheet");
@@ -976,10 +977,19 @@ $("#startBtn").addEventListener("click", function(){
   toggleSheet("start");
 });
 // 시 고르기: 시간 칸의 포커스를 그대로 둔 채 시를 바로 적용한다
+var tileGuard = null;
 $("#hSheet").addEventListener("pointerdown", function(e){
   var b = e.target.closest("button[data-h]");
   if (!b) return;
   e.preventDefault();
+  tileGuard = b.dataset.h;
+  applyHour(b.dataset.h);
+});
+// pointerdown 이 없는 환경에서도 고를 수 있게 click 도 받는다 (두 번 적용하지 않음)
+$("#hSheet").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-h]");
+  if (!b) return;
+  if (b.dataset.h === tileGuard){ tileGuard = null; return; }
   applyHour(b.dataset.h);
 });
 document.addEventListener("pointerdown", function(e){
